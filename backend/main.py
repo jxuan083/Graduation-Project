@@ -4010,10 +4010,25 @@ async def use_gacha_item(group_id: str, payload: UseGachaItemPayload, decoded: d
             "buff_duration_hours": buff_def["buff_duration_hours"],
             "buff_expires_at": expires_at,
         }
-        group_ref.update({
-            "pet_wardrobe": wardrobe,
-            "pet_active_buff": active_buff,
-        })
+
+        # 組通知訊息
+        actor_snap = db.collection("users").document(uid).get()
+        actor_name = (actor_snap.to_dict() or {}).get("nickname") or uid if actor_snap.exists else uid
+        old_buff = data.get("pet_active_buff")
+        if old_buff and old_buff.get("item_id") != payload.item_id:
+            notice = (
+                f"{actor_name} 啟用了「{item_def['name']}」✨"
+                f"（原有的「{old_buff.get('item_name', '道具')}」效果已結束）"
+            )
+        else:
+            notice = f"{actor_name} 啟用了「{item_def['name']}」✨，效果持續 {buff_def['buff_duration_hours']} 小時"
+
+        @firestore.transactional
+        def _do_use(tx):
+            tx.update(group_ref, {"pet_wardrobe": wardrobe, "pet_active_buff": active_buff})
+            _stage_group_system_message(tx, group_ref, notice, kind="gacha_item_used", actor_uid=uid)
+
+        _do_use(db.transaction())
         wardrobe_list = _wardrobe_items({"pet_wardrobe": wardrobe})
         return {
             "status": "success",
