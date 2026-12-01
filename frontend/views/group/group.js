@@ -260,8 +260,11 @@ async function loadGroupNotifications() {
             li.innerHTML = `<div>${escHtml(m.text || '')}</div>${timeStr ? `<div class="notif-item-time">${escHtml(timeStr)}</div>` : ''}`;
             list.appendChild(li);
         }
-        // mark as seen
-        localStorage.setItem(`grp-notif-seen:${groupId}`, Date.now().toString());
+        // mark as seen — store latest message timestamp (server time) so comparison stays consistent
+        if (msgs.length > 0) {
+            const latestMsgTs = new Date(msgs[0].created_at).getTime();
+            localStorage.setItem(`grp-notif-seen:${groupId}`, latestMsgTs.toString());
+        }
         const badge = document.getElementById('grp-notif-badge');
         if (badge) badge.style.display = 'none';
     } catch {
