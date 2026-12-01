@@ -18,6 +18,9 @@ export function init() {
         onHide: () => { document.getElementById('mini-person-dialog').close(); showNotifBell(); },
     });
 
+    // Move panel to body so position:fixed escapes overflow:hidden ancestors (iOS Safari fix)
+    document.body.appendChild(document.getElementById('grp-notif-panel'));
+
     document.getElementById('btn-group-back').onclick = back;
     document.getElementById('btn-mini-pet-person').onclick = openMiniPerson;
     document.getElementById('mini-person-cancel').onclick = () => document.getElementById('mini-person-dialog').close();

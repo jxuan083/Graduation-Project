@@ -70,7 +70,7 @@ const VIEW_MODULES = {
     'invite-modal':      () => import('./views/invite-modal/invite-modal.js?v=93'),
     'meeting-setup':     () => import('./views/meeting-setup/meeting-setup.js?v=93'),
     'groups':            () => import('./views/groups/groups.js?v=93'),
-    'group':             () => import('./views/group/group.js?v=96'),
+    'group':             () => import('./views/group/group.js?v=97'),
     'group-setup':       () => import('./views/group-setup/group-setup.js?v=94'),
     'group-invite':      () => import('./views/group-invite/group-invite.js?v=93'),
     'group-chat':        () => import('./views/group-chat/group-chat.js?v=95'),
