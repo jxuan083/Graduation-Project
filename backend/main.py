@@ -4168,6 +4168,7 @@ async def group_pet_action(group_id: str, payload: GroupPetActionPayload, decode
     if action not in ("feed", "play", "wipe"):
         raise HTTPException(status_code=400, detail=f"未知動作：{action}")
     doc_ref = db.collection("groups").document(group_id)
+    user_ref = db.collection("users").document(uid)
     transaction = db.transaction()
 
     @firestore.transactional
@@ -4178,6 +4179,8 @@ async def group_pet_action(group_id: str, payload: GroupPetActionPayload, decode
         data = doc.to_dict() or {}
         if not _DEV_MODE and uid not in (data.get("member_uids") or []):
             raise HTTPException(status_code=403, detail="你不是群組成員")
+        u_snap = user_ref.get(transaction=tx)
+        u_data = u_snap.to_dict() or {} if u_snap.exists else {}
         if not data.get("pet_face_url"):
             raise HTTPException(status_code=400, detail="群組還沒有設定寵物臉")
         receipts = dict(data.get("pet_action_receipts") or {})
@@ -4295,6 +4298,22 @@ async def group_pet_action(group_id: str, payload: GroupPetActionPayload, decode
                 "request_id": payload.request_id, "action": action, "item_id": payload.item_id, "result": result,
             }])[-8:]
             updates["pet_action_receipts"] = receipts
+
+        if action in ("feed", "play") and care_item:
+            actor_name  = u_data.get("nickname") or uid
+            group_name  = data.get("name", "群組")
+            pet_name    = data.get("pet_name", "寵物")
+            item_name   = care_item.get("name", "")
+            member_uids = data.get("member_uids") or []
+            if action == "feed":
+                notice = f"【{group_name}】{actor_name} 餵了 {pet_name} {item_name} 🍖"
+            else:
+                notice = f"【{group_name}】{actor_name} 陪 {pet_name} 玩了 {item_name} 🎾"
+            _stage_group_system_message(tx, doc_ref, notice, kind="pet_care", actor_uid=uid)
+            _stage_user_notifications(tx, member_uids, notice,
+                                      kind="pet_care", actor_uid=uid,
+                                      group_id=group_id, group_name=group_name)
+
         tx.update(doc_ref, updates)
         return result
 
