@@ -7,7 +7,7 @@ import { apiFetch } from '../../core/api.js';
 import { t } from '../../core/i18n.js';
 import { formatModeLabel } from '../../utils/format.js';
 import { showToast } from '../../utils/toast.js';
-import { hideNotifBell, showNotifBell } from '../../core/chrome.js?v=95';
+import { hideNotifBell, showNotifBell } from '../../core/chrome.js?v=96';
 
 const AVATAR_COLORS = ['#a8c8e8', '#f5c6b8', '#b8e4c6', '#f5e4a8', '#d8b8e8', '#e8c8a8', '#c8d8e8'];
 

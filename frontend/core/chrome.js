@@ -314,6 +314,9 @@ function initNotifBell() {
     const closeBtn = document.getElementById('btn-notif-close');
     if (!bell || !panel) return;
 
+    // Move panel to body so position:fixed escapes overflow:hidden ancestors (iOS Safari fix)
+    document.body.appendChild(panel);
+
     bell.onclick = (e) => {
         e.stopPropagation();
         const open = panel.style.display !== 'none';
