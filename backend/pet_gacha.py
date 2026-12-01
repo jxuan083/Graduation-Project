@@ -67,6 +67,7 @@ def _decoration(item_id, name, rarity, effect, img_file, description, buff=None)
         "id": item_id,
         "name": name,
         "type": "decoration",
+        "slot": "effect",
         "rarity": rarity,
         "img": _GACHA_IMG_BASE + img_file,
         "overlay_img": _GACHA_OVERLAY_BASE + img_file,

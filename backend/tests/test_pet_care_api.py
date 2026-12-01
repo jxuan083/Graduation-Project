@@ -39,7 +39,7 @@ class PetCareApiTests(unittest.TestCase):
             self.data.update(resolve(fields))
         self.tx.update.side_effect = update
         self.records = {}
-        def subdoc(key):
+        def subdoc(key=None):
             ref = Mock()
             ref.key = key
             ref.get.side_effect = lambda **kwargs: Mock(exists=key in self.records, to_dict=lambda: self.records.get(key))
