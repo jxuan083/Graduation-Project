@@ -303,27 +303,114 @@ function resumeMeeting() {
     refreshResumeMeetingBtn();
 }
 
-// ===== 個人通知輪詢 =====
+// ===== 個人通知系統 =====
 let _notifPollTimer = null;
+let _cachedNotifications = [];
 const NOTIF_POLL_MS = 60_000;
+
+function initNotifBell() {
+    const bell = document.getElementById('btn-notif-bell');
+    const panel = document.getElementById('notif-panel');
+    const closeBtn = document.getElementById('btn-notif-close');
+    if (!bell || !panel) return;
+
+    bell.onclick = (e) => {
+        e.stopPropagation();
+        const open = panel.style.display !== 'none';
+        panel.style.display = open ? 'none' : 'flex';
+        if (!open) renderNotifPanel();
+    };
+    closeBtn?.addEventListener('click', () => { panel.style.display = 'none'; });
+    document.addEventListener('click', (e) => {
+        if (!panel.contains(e.target) && e.target !== bell && !bell.contains(e.target)) {
+            panel.style.display = 'none';
+        }
+    });
+}
+
+function renderNotifPanel() {
+    const list = document.getElementById('notif-list');
+    if (!list) return;
+    list.innerHTML = '';
+    if (!_cachedNotifications.length) {
+        list.innerHTML = '<li class="notif-empty">目前沒有通知</li>';
+        return;
+    }
+    for (const n of _cachedNotifications) {
+        const li = document.createElement('li');
+        li.className = `notif-item${n.read ? '' : ' is-unread'}`;
+        const timeStr = n.created_at ? _relativeTime(new Date(n.created_at)) : '';
+        li.innerHTML = `<div>${escHtml(n.text)}</div>${timeStr ? `<div class="notif-item-time">${timeStr}</div>` : ''}`;
+        if (n.group_id) {
+            li.onclick = () => {
+                document.getElementById('notif-panel').style.display = 'none';
+                import('./router.js').then(({ switchView }) => {
+                    state.currentGroupDetail = { group_id: n.group_id };
+                    switchView('view-group');
+                });
+            };
+        }
+        list.appendChild(li);
+    }
+}
+
+function escHtml(s) {
+    return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function _relativeTime(date) {
+    const diff = Math.floor((Date.now() - date) / 1000);
+    if (diff < 60) return '剛剛';
+    if (diff < 3600) return `${Math.floor(diff / 60)} 分鐘前`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)} 小時前`;
+    return `${Math.floor(diff / 86400)} 天前`;
+}
+
+function updateNotifBadge(unreadCount) {
+    const bell = document.getElementById('btn-notif-bell');
+    const badge = document.getElementById('notif-unread-badge');
+    if (!bell) return;
+    bell.style.display = '';
+    if (badge) {
+        badge.style.display = unreadCount > 0 ? 'inline-block' : 'none';
+        badge.textContent = unreadCount > 9 ? '9+' : String(unreadCount);
+    }
+}
 
 async function pollNotifications() {
     if (!state.currentUser) return;
     try {
         const { res, data } = await apiFetch('/api/users/notifications');
         if (!res.ok || !data?.notifications) return;
+        _cachedNotifications = data.notifications;
         const unread = data.notifications.filter(n => !n.read);
-        for (const n of unread) {
-            showNotificationToast(n.text);
-        }
+        updateNotifBadge(unread.length);
+        // 顯示 toast（N2 修正：stagger，N1 修正：先顯示後標已讀，API 已一次標完，
+        // 所以這裡用本地快取的 unread list 顯示，不依賴 API 再次標記）
+        unread.slice(0, 5).forEach((n, i) => {
+            setTimeout(() => showNotificationToast(n.text, n.group_id), i * 1200);
+        });
+        // 若 panel 開著，同步更新
+        if (document.getElementById('notif-panel')?.style.display !== 'none') renderNotifPanel();
     } catch { /* noop */ }
 }
 
-function showNotificationToast(text) {
+function showNotificationToast(text, groupId) {
     const toast = document.createElement('div');
     toast.className = 'notif-toast';
     toast.textContent = text;
+    if (groupId) toast.style.cursor = 'pointer';
     document.body.appendChild(toast);
+    if (groupId) {
+        toast.style.pointerEvents = 'auto';
+        toast.onclick = () => {
+            toast.remove();
+            import('./router.js').then(({ switchView }) => {
+                state.currentGroupDetail = { group_id: groupId };
+                switchView('view-group');
+            });
+        };
+    }
     requestAnimationFrame(() => toast.classList.add('notif-toast--in'));
     setTimeout(() => {
         toast.classList.remove('notif-toast--in');
@@ -333,10 +420,22 @@ function showNotificationToast(text) {
 
 export function startNotificationPolling() {
     stopNotificationPolling();
+    initNotifBell();
     pollNotifications();
     _notifPollTimer = setInterval(pollNotifications, NOTIF_POLL_MS);
+    // 回到前景時立即補拉（N3 修正）
+    document.addEventListener('visibilitychange', _onVisibilityChange);
+}
+
+function _onVisibilityChange() {
+    if (document.visibilityState === 'visible') pollNotifications();
 }
 
 export function stopNotificationPolling() {
     if (_notifPollTimer) { clearInterval(_notifPollTimer); _notifPollTimer = null; }
+    document.removeEventListener('visibilitychange', _onVisibilityChange);
+    _cachedNotifications = [];
+    updateNotifBadge(0);
+    const bell = document.getElementById('btn-notif-bell');
+    if (bell) bell.style.display = 'none';
 }
