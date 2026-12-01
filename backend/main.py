@@ -3084,18 +3084,19 @@ def _require_group_member(group_id: str, uid: str) -> dict:
 
 
 @app.get("/api/groups/{group_id}/messages")
-async def list_group_messages(group_id: str, limit: int = 100, decoded: dict = Depends(verify_token)):
-    """列出群組聊天室訊息（舊→新）。"""
+async def list_group_messages(group_id: str, limit: int = 100, type: Optional[str] = None, decoded: dict = Depends(verify_token)):
+    """列出群組聊天室訊息（舊→新）。type=system 只回傳系統通知。"""
     uid = decoded.get("uid") or decoded.get("user_id")
     if not uid:
         raise HTTPException(status_code=401, detail="Token 內無 uid")
     _require_group_member(group_id, uid)
     msgs = []
     try:
-        q = (db.collection("groups").document(group_id).collection("messages")
-             .order_by("created_at", direction=firestore.Query.DESCENDING)
-             .limit(min(max(limit, 1), 200)).stream())
-        for d in q:
+        q = db.collection("groups").document(group_id).collection("messages")
+        if type == "system":
+            q = q.where("type", "==", "system")
+        q = q.order_by("created_at", direction=firestore.Query.DESCENDING).limit(min(max(limit, 1), 200))
+        for d in q.stream():
             m = d.to_dict() or {}
             ca = m.get("created_at")
             msgs.append({
@@ -3105,6 +3106,7 @@ async def list_group_messages(group_id: str, limit: int = 100, decoded: dict = D
                 "sender_avatar": m.get("sender_avatar", ""),
                 "text": m.get("text", ""),
                 "type": m.get("type", "text"),
+                "system_kind": m.get("system_kind", ""),
                 "media_url": m.get("media_url", ""),
                 "duration_sec": m.get("duration_sec"),
                 "created_at": ca.isoformat() if hasattr(ca, "isoformat") else None,
@@ -3726,15 +3728,21 @@ async def gacha_draw(payload: GachaDrawPayload, decoded: dict = Depends(verify_t
                          GROUP_TICKETS_FIELD: group_tickets_after}
         tx.update(group_ref, group_updates)
         tx.set(user_ref, {"ranking_gacha_points": new_points}, merge=True)
+        actor_name  = u_data.get("nickname") or uid
+        group_name  = g_data.get("name", "群組")
+        member_uids = g_data.get("member_uids") or []
         if using_ticket:
-            actor_name = u_data.get("nickname") or uid
-            group_name = g_data.get("name", "群組")
-            member_uids = g_data.get("member_uids") or []
-            ticket_notice = f"【{group_name}】{actor_name} 使用了 1 張抽獎卷抽扭蛋 🎰，剩餘 {group_tickets_after} 張"
-            _stage_group_system_message(tx, group_ref, ticket_notice, kind="gacha_draw", actor_uid=uid)
-            _stage_user_notifications(tx, member_uids, ticket_notice,
-                                      kind="gacha_draw", actor_uid=uid,
-                                      group_id=payload.group_id, group_name=group_name)
+            draw_notice = f"【{group_name}】{actor_name} 使用了 1 張抽獎卷抽扭蛋 🎰，剩餘 {group_tickets_after} 張"
+        elif payload.count == 1:
+            item_name   = items_drawn[0].get("name", "道具")
+            draw_notice = f"【{group_name}】{actor_name} 用金幣抽到了 {item_name} 🎰"
+        else:
+            names       = "、".join(i.get("name", "道具") for i in items_drawn)
+            draw_notice = f"【{group_name}】{actor_name} 三連抽，獲得 {names} 🎰"
+        _stage_group_system_message(tx, group_ref, draw_notice, kind="gacha_draw", actor_uid=uid)
+        _stage_user_notifications(tx, member_uids, draw_notice,
+                                  kind="gacha_draw", actor_uid=uid,
+                                  group_id=payload.group_id, group_name=group_name)
 
         result = {
             "status": "success",

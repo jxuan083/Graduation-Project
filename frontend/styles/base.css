@@ -1090,6 +1090,8 @@ select.text-input {
   color: #2d1f0e;
   cursor: pointer;
   transition: background 0.12s;
+  word-break: break-word;
+  overflow-wrap: break-word;
 }
 .notif-item:last-child { border-bottom: none; }
 .notif-item:hover { background: rgba(0,0,0,0.04); }

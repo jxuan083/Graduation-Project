@@ -31,6 +31,30 @@ export function init() {
         if (state.currentGroupDetail) switchView('view-group-chat');
     };
 
+    // 群組通知
+    document.getElementById('btn-group-notif').onclick = async (e) => {
+        e.stopPropagation();
+        const panel = document.getElementById('grp-notif-panel');
+        const isOpen = panel.style.display !== 'none';
+        if (!isOpen) {
+            const rect = e.currentTarget.getBoundingClientRect();
+            panel.style.top = (rect.bottom + 4) + 'px';
+        }
+        panel.style.display = isOpen ? 'none' : 'flex';
+        if (!isOpen) await loadGroupNotifications();
+    };
+    document.getElementById('btn-grp-notif-close').onclick = () => {
+        document.getElementById('grp-notif-panel').style.display = 'none';
+    };
+    document.addEventListener('click', (e) => {
+        const panel = document.getElementById('grp-notif-panel');
+        const bell = document.getElementById('btn-group-notif');
+        if (panel && panel.style.display !== 'none' &&
+            !panel.contains(e.target) && e.target !== bell && !bell?.contains(e.target)) {
+            panel.style.display = 'none';
+        }
+    });
+
     // Adoption and care share one group-owned pet flow; no photo is required.
     const openPet = () => {
         if (!state.currentGroupDetail) return;
@@ -60,6 +84,7 @@ async function onShow() {
     renderMembers(g);
     renderPet(g);
     renderMeetings(g.group_id);
+    checkGroupNotifBadge(g.group_id);
 
     try {
         const { fetchGroupDetail } = await import('../../features/groups/controller.js?v=89');
@@ -191,6 +216,57 @@ function renderPet(g) {
 
 function escHtml(s) {
     return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function _relativeTime(date) {
+    const diff = Math.floor((Date.now() - date.getTime()) / 1000);
+    if (diff < 60) return t('剛剛');
+    if (diff < 3600) return t('{n} 分鐘前', { n: Math.floor(diff / 60) });
+    if (diff < 86400) return t('{n} 小時前', { n: Math.floor(diff / 3600) });
+    return t('{n} 天前', { n: Math.floor(diff / 86400) });
+}
+
+async function checkGroupNotifBadge(groupId) {
+    const badge = document.getElementById('grp-notif-badge');
+    if (!badge) return;
+    try {
+        const { res, data } = await apiFetch(`/api/groups/${encodeURIComponent(groupId)}/messages?type=system&limit=1`);
+        if (!res.ok || !data?.messages?.length) { badge.style.display = 'none'; return; }
+        const latestTs = new Date(data.messages[0].created_at).getTime();
+        const seenTs = parseInt(localStorage.getItem(`grp-notif-seen:${groupId}`) || '0', 10);
+        badge.style.display = latestTs > seenTs ? '' : 'none';
+    } catch {
+        badge.style.display = 'none';
+    }
+}
+
+async function loadGroupNotifications() {
+    const groupId = state.currentGroupDetail?.group_id;
+    const list = document.getElementById('grp-notif-list');
+    if (!groupId || !list) return;
+    list.innerHTML = `<li class="notif-empty">${t('載入中…')}</li>`;
+    try {
+        const { res, data } = await apiFetch(`/api/groups/${encodeURIComponent(groupId)}/messages?type=system&limit=30`);
+        if (!res.ok || !data?.messages) {
+            list.innerHTML = `<li class="notif-empty">${t('載入失敗')}</li>`;
+            return;
+        }
+        const msgs = [...data.messages].reverse();
+        list.innerHTML = '';
+        for (const m of msgs) {
+            const li = document.createElement('li');
+            li.className = 'notif-item';
+            const timeStr = m.created_at ? _relativeTime(new Date(m.created_at)) : '';
+            li.innerHTML = `<div>${escHtml(m.text || '')}</div>${timeStr ? `<div class="notif-item-time">${escHtml(timeStr)}</div>` : ''}`;
+            list.appendChild(li);
+        }
+        // mark as seen
+        localStorage.setItem(`grp-notif-seen:${groupId}`, Date.now().toString());
+        const badge = document.getElementById('grp-notif-badge');
+        if (badge) badge.style.display = 'none';
+    } catch {
+        list.innerHTML = `<li class="notif-empty">${t('載入失敗')}</li>`;
+    }
 }
 
 
