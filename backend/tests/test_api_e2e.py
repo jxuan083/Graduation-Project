@@ -465,9 +465,9 @@ class ApiEndToEndTest(unittest.TestCase):
 
         notes = [m["text"] for m in self.call("GET", f"/api/groups/{group_id}/messages", b)["messages"] if m["type"] == "system"]
         self.assertEqual(notes, [
-            "小華 用了 1 張群組抽獎卷抽扭蛋 🎰（剩餘 2 張）",
-            "小明 用了 1 張群組抽獎卷抽扭蛋 🎰（剩餘 1 張）",
-            "小明 用了 1 張群組抽獎卷抽扭蛋 🎰（剩餘 0 張）",
+            "【抽獎群組】小華 使用了 1 張抽獎卷抽扭蛋 🎰，剩餘 2 張",
+            "【抽獎群組】小明 使用了 1 張抽獎卷抽扭蛋 🎰，剩餘 1 張",
+            "【抽獎群組】小明 使用了 1 張抽獎卷抽扭蛋 🎰，剩餘 0 張",
         ])
         # 一般使用者不能偽造系統通知
         self.call("POST", f"/api/groups/{group_id}/messages", a, expect=400, json={"type": "system", "text": "假通知"})
