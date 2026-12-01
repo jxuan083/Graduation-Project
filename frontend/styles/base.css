@@ -1080,6 +1080,7 @@ select.text-input {
   list-style: none;
   margin: 0; padding: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   flex: 1;
 }
 .notif-item {
