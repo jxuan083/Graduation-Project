@@ -439,3 +439,15 @@ export function stopNotificationPolling() {
     const bell = document.getElementById('btn-notif-bell');
     if (bell) bell.style.display = 'none';
 }
+
+export function hideNotifBell() {
+    const bell = document.getElementById('btn-notif-bell');
+    const panel = document.getElementById('notif-panel');
+    if (bell) bell.style.visibility = 'hidden';
+    if (panel) panel.style.display = 'none';
+}
+
+export function showNotifBell() {
+    const bell = document.getElementById('btn-notif-bell');
+    if (bell) bell.style.visibility = '';
+}

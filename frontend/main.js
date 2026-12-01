@@ -13,7 +13,7 @@ import { switchView, register, initNavigationRuntime } from './core/router.js';
 import { listenAuthChanges } from './core/auth.js?v=93';
 import { loadBackendVersion, apiFetch } from './core/api.js';
 import { registerAllWsHandlers } from './core/wsHandlers.js';
-import { initChrome } from './core/chrome.js?v=94';
+import { initChrome } from './core/chrome.js?v=95';
 import { initButtonHaptics } from './core/haptics.js?v=93';
 import { initInteractionFeedback } from './core/feedback.js?v=93';
 import { showJoinView } from './views/join/join.js?v=93';
@@ -70,7 +70,7 @@ const VIEW_MODULES = {
     'invite-modal':      () => import('./views/invite-modal/invite-modal.js?v=93'),
     'meeting-setup':     () => import('./views/meeting-setup/meeting-setup.js?v=93'),
     'groups':            () => import('./views/groups/groups.js?v=93'),
-    'group':             () => import('./views/group/group.js?v=95'),
+    'group':             () => import('./views/group/group.js?v=96'),
     'group-setup':       () => import('./views/group-setup/group-setup.js?v=94'),
     'group-invite':      () => import('./views/group-invite/group-invite.js?v=93'),
     'group-chat':        () => import('./views/group-chat/group-chat.js?v=95'),
