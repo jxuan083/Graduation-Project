@@ -43,14 +43,15 @@ test('duplicates become group tickets, a ticket draw is free and tells the group
     await page.locator('#btn-gacha-draw-1').click();
     await expect(page.locator('#gacha-user-points')).toHaveText('174');
 
-    // 群組聊天室：只有用群組抽獎卷的那一次有系統通知
+    // 群組聊天室：每次扭蛋都有系統通知（用卷或用金幣各一則）
     await page.goto('/');
     await expect(page.locator('#auth-logged-in')).toBeVisible();
     await page.locator('#home-groups-grid .group-card').first().click();
     await page.locator('#btn-group-chat').click();
     const notes=page.locator('.chat-system-note');
-    await expect(notes).toHaveCount(1);
-    await expect(notes.first()).toContainText('本機測試 用了 1 張群組抽獎卷抽扭蛋');
+    await expect(notes).toHaveCount(2);
+    await expect(notes.first()).toContainText('本機測試 使用了 1 張抽獎卷抽扭蛋');
     await expect(notes.first()).toContainText('剩餘 0 張');
+    await expect(notes.nth(1)).toContainText('本機測試 用金幣抽到了');
     expect(errors).toEqual([]);
 });

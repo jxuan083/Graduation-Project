@@ -132,7 +132,10 @@ function renderMessages(msgs) {
             }
         }
         const time = fmtTime(m.created_at);
-        if (m.type === 'system') return;
+        if (m.type === 'system') {
+            parts.push(`<div class="chat-system-note"><span>${escHtml(m.text)}</span>${time ? `<small>${time}</small>` : ''}</div>`);
+            return;
+        }
         const mine = m.sender_uid === myUid;
         const bubble = renderBubble(m);
         if (mine) {
