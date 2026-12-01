@@ -3728,11 +3728,13 @@ async def gacha_draw(payload: GachaDrawPayload, decoded: dict = Depends(verify_t
         tx.set(user_ref, {"ranking_gacha_points": new_points}, merge=True)
         if using_ticket:
             actor_name = u_data.get("nickname") or uid
-            _stage_group_system_message(
-                tx, group_ref,
-                f"{actor_name} 用了 1 張群組抽獎卷抽扭蛋 🎰（剩餘 {group_tickets_after} 張）",
-                kind="gacha_draw", actor_uid=uid,
-            )
+            group_name = g_data.get("name", "群組")
+            member_uids = g_data.get("member_uids") or []
+            ticket_notice = f"【{group_name}】{actor_name} 使用了 1 張抽獎卷抽扭蛋 🎰，剩餘 {group_tickets_after} 張"
+            _stage_group_system_message(tx, group_ref, ticket_notice, kind="gacha_draw", actor_uid=uid)
+            _stage_user_notifications(tx, member_uids, ticket_notice,
+                                      kind="gacha_draw", actor_uid=uid,
+                                      group_id=payload.group_id, group_name=group_name)
 
         result = {
             "status": "success",
@@ -3879,6 +3881,37 @@ class ExchangeDuplicatesPayload(BaseModel):
 GROUP_TICKETS_FIELD = "group_gacha_tickets"
 
 
+@app.get("/api/users/notifications")
+async def get_user_notifications(decoded: dict = Depends(verify_token)):
+    """回傳個人最新 30 筆通知，並把未讀通知標為已讀。"""
+    uid = decoded.get("uid") or decoded.get("user_id")
+    if not uid:
+        raise HTTPException(status_code=401, detail="Token 內無 uid")
+    col = db.collection("users").document(uid).collection("notifications")
+    docs = list(col.order_by("created_at", direction=firestore.Query.DESCENDING).limit(30).stream())
+    items = []
+    batch = db.batch()
+    has_unread = False
+    for doc in docs:
+        d = doc.to_dict() or {}
+        items.append({
+            "id": doc.id,
+            "text": d.get("text", ""),
+            "kind": d.get("kind", ""),
+            "group_id": d.get("group_id", ""),
+            "group_name": d.get("group_name", ""),
+            "actor_uid": d.get("actor_uid", ""),
+            "read": d.get("read", False),
+            "created_at": d.get("created_at").isoformat() if d.get("created_at") else None,
+        })
+        if not d.get("read"):
+            has_unread = True
+            batch.update(doc.reference, {"read": True})
+    if has_unread:
+        batch.commit()
+    return {"notifications": items}
+
+
 def _stage_group_system_message(tx, group_ref, text: str, *, kind: str, actor_uid: str):
     """群組聊天室的系統通知（置中小字）。和觸發它的寫入放在同一個 transaction，成功才會出現。"""
     tx.set(group_ref.collection("messages").document(), {
@@ -3892,6 +3925,23 @@ def _stage_group_system_message(tx, group_ref, text: str, *, kind: str, actor_ui
         "media_url": "",
         "created_at": firestore.SERVER_TIMESTAMP,
     })
+
+
+def _stage_user_notifications(tx, member_uids: list, text: str, *, kind: str,
+                               actor_uid: str, group_id: str, group_name: str):
+    """對群組所有成員（排除操作者）寫一則個人通知到 users/{uid}/notifications/。"""
+    for m_uid in member_uids:
+        if m_uid == actor_uid or _is_guest_user_id(m_uid):
+            continue
+        tx.set(db.collection("users").document(m_uid).collection("notifications").document(), {
+            "text": text[:500],
+            "kind": kind,
+            "group_id": group_id,
+            "group_name": group_name,
+            "actor_uid": actor_uid,
+            "read": False,
+            "created_at": firestore.SERVER_TIMESTAMP,
+        })
 
 
 @app.post("/api/users/gacha/exchange-duplicates")
@@ -4014,19 +4064,24 @@ async def use_gacha_item(group_id: str, payload: UseGachaItemPayload, decoded: d
         # 組通知訊息
         actor_snap = db.collection("users").document(uid).get()
         actor_name = (actor_snap.to_dict() or {}).get("nickname") or uid if actor_snap.exists else uid
+        group_name = data.get("name", "群組")
+        member_uids = data.get("member_uids") or []
         old_buff = data.get("pet_active_buff")
         if old_buff and old_buff.get("item_id") != payload.item_id:
             notice = (
-                f"{actor_name} 啟用了「{item_def['name']}」✨"
-                f"（原有的「{old_buff.get('item_name', '道具')}」效果已結束）"
+                f"【{group_name}】{actor_name} 啟用了「{item_def['name']}」✨"
+                f"，取代了原有的「{old_buff.get('item_name', '道具')}」效果"
             )
         else:
-            notice = f"{actor_name} 啟用了「{item_def['name']}」✨，效果持續 {buff_def['buff_duration_hours']} 小時"
+            notice = f"【{group_name}】{actor_name} 啟用了「{item_def['name']}」✨，效果持續 {buff_def['buff_duration_hours']} 小時"
 
         @firestore.transactional
         def _do_use(tx):
             tx.update(group_ref, {"pet_wardrobe": wardrobe, "pet_active_buff": active_buff})
             _stage_group_system_message(tx, group_ref, notice, kind="gacha_item_used", actor_uid=uid)
+            _stage_user_notifications(tx, member_uids, notice,
+                                      kind="gacha_item_used", actor_uid=uid,
+                                      group_id=group_id, group_name=group_name)
 
         _do_use(db.transaction())
         wardrobe_list = _wardrobe_items({"pet_wardrobe": wardrobe})

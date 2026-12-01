@@ -72,10 +72,12 @@ export function initChrome() {
         renderAuthBar();
         refreshIncomingBanner();
         reEnablePushIfPreviouslyGranted();
+        startNotificationPolling();
     });
     events.on('auth:logged-out', () => {
         hideIncomingBanner();
         updateMenuBadge(0);
+        stopNotificationPolling();
         renderAuthBar();
     });
     events.on('guest:continued', () => renderAuthBar());
@@ -299,4 +301,42 @@ function resumeMeeting() {
         switchView(state.lastMeetingView.id, { replace: true });
     }
     refreshResumeMeetingBtn();
+}
+
+// ===== 個人通知輪詢 =====
+let _notifPollTimer = null;
+const NOTIF_POLL_MS = 60_000;
+
+async function pollNotifications() {
+    if (!state.currentUser) return;
+    try {
+        const { res, data } = await apiFetch('/api/users/notifications');
+        if (!res.ok || !data?.notifications) return;
+        const unread = data.notifications.filter(n => !n.read);
+        for (const n of unread) {
+            showNotificationToast(n.text);
+        }
+    } catch { /* noop */ }
+}
+
+function showNotificationToast(text) {
+    const toast = document.createElement('div');
+    toast.className = 'notif-toast';
+    toast.textContent = text;
+    document.body.appendChild(toast);
+    requestAnimationFrame(() => toast.classList.add('notif-toast--in'));
+    setTimeout(() => {
+        toast.classList.remove('notif-toast--in');
+        toast.addEventListener('transitionend', () => toast.remove(), { once: true });
+    }, 4500);
+}
+
+export function startNotificationPolling() {
+    stopNotificationPolling();
+    pollNotifications();
+    _notifPollTimer = setInterval(pollNotifications, NOTIF_POLL_MS);
+}
+
+export function stopNotificationPolling() {
+    if (_notifPollTimer) { clearInterval(_notifPollTimer); _notifPollTimer = null; }
 }

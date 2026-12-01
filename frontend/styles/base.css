@@ -991,3 +991,28 @@ select.text-input {
     font-size: 16px !important;
   }
 }
+
+/* ===== 個人通知 Toast ===== */
+.notif-toast {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
+  left: 50%;
+  transform: translateX(-50%) translateY(12px);
+  background: rgba(40, 32, 24, 0.93);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 10px 16px;
+  border-radius: 12px;
+  max-width: min(88vw, 360px);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  z-index: 9999;
+  pointer-events: none;
+  white-space: pre-wrap;
+}
+.notif-toast--in {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}

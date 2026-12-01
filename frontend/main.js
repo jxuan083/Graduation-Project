@@ -13,7 +13,7 @@ import { switchView, register, initNavigationRuntime } from './core/router.js';
 import { listenAuthChanges } from './core/auth.js?v=93';
 import { loadBackendVersion, apiFetch } from './core/api.js';
 import { registerAllWsHandlers } from './core/wsHandlers.js';
-import { initChrome } from './core/chrome.js?v=93';
+import { initChrome } from './core/chrome.js?v=94';
 import { initButtonHaptics } from './core/haptics.js?v=93';
 import { initInteractionFeedback } from './core/feedback.js?v=93';
 import { showJoinView } from './views/join/join.js?v=93';
