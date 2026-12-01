@@ -465,6 +465,7 @@ class ApiEndToEndTest(unittest.TestCase):
 
         notes = [m["text"] for m in self.call("GET", f"/api/groups/{group_id}/messages", b)["messages"] if m["type"] == "system"]
         self.assertEqual(notes, [
+            "【抽獎群組】小明 兌換了 3 張抽獎卷 🎟，群組現有 3 張",
             "【抽獎群組】小華 使用了 1 張抽獎卷抽扭蛋 🎰，剩餘 2 張",
             "【抽獎群組】小明 使用了 1 張抽獎卷抽扭蛋 🎰，剩餘 1 張",
             "【抽獎群組】小明 使用了 1 張抽獎卷抽扭蛋 🎰，剩餘 0 張",

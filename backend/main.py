@@ -3976,6 +3976,9 @@ async def gacha_exchange_duplicates(payload: ExchangeDuplicatesPayload, decoded:
         if not _DEV_MODE and uid not in (g_data.get("member_uids") or []):
             raise HTTPException(status_code=403, detail="你不是群組成員")
 
+        u_snap = user_ref.get(transaction=tx)
+        u_data = u_snap.to_dict() or {} if u_snap.exists else {}
+
         wardrobe = _normalize_wardrobe(g_data.get("pet_wardrobe"))
         toys = _normalize_toy_inventory(g_data.get("pet_owned_toys"))
         try:
@@ -3996,6 +3999,18 @@ async def gacha_exchange_duplicates(payload: ExchangeDuplicatesPayload, decoded:
         if payload.toy_items:
             group_updates["pet_owned_toys"] = new_toys
         tx.update(group_ref, group_updates)
+
+        actor_name  = u_data.get("nickname") or uid
+        group_name  = g_data.get("name", "群組")
+        member_uids = g_data.get("member_uids") or []
+        notice = (
+            f"【{group_name}】{actor_name} 兌換了 {total_tickets} 張抽獎卷 🎟，"
+            f"群組現有 {new_group_tickets} 張"
+        )
+        _stage_group_system_message(tx, group_ref, notice, kind="exchange_duplicates", actor_uid=uid)
+        _stage_user_notifications(tx, member_uids, notice,
+                                  kind="exchange_duplicates", actor_uid=uid,
+                                  group_id=payload.group_id, group_name=group_name)
 
         from pet_gacha import GACHA_BY_ID
         result = {
