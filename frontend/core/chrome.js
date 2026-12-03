@@ -9,7 +9,7 @@ import { cleanupSession } from './session.js';
 import { sendAction } from './ws.js';
 import { apiFetch } from './api.js';
 import { requestLeaveSession } from './leave.js';
-import { openLoginMethodSheet } from './login-sheet.js?v=93';
+import { openLoginMethodSheet } from './login-sheet.js?v=94';
 import { loadFriendUidCache, loadFriendRequestsCache } from '../features/friends/controller.js';
 import { openProfileView } from '../views/profile/profile.js?v=93';
 import { openFriendsView } from '../views/friends/friends.js?v=93';

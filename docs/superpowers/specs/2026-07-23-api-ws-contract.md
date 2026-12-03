@@ -12,6 +12,7 @@
 | GET | `/api/version` |
 | GET | `/api/health` |
 | GET | `/api/qrcode` |
+| POST | `/api/privacy/consent` | 驗證登入身分並記錄隱私權政策版本與同意時間，完成新會員建檔。 |
 | GET | `/api/me` |
 | POST | `/api/profile` |
 | GET | `/api/users/{target_uid}/public` |

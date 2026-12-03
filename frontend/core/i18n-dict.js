@@ -139,6 +139,7 @@ export const dict = {
     '使用 Google 登入': 'Sign in with Google',
     '登入': 'Login',
     '登入選項': 'Login options',
+    '使用 Google 登入': 'Sign in with Google',
     '選擇登入方式': 'Choose a login method',
     '登入後可保存群組與聚會回顧。': 'Log in to save your groups and gathering recaps.',
     '關閉登入選單': 'Close login menu',

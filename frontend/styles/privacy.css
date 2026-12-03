@@ -1,0 +1,25 @@
+.privacy-page { margin: 0; background: #fffaf5; color: #332c28; font: 1rem/1.85 system-ui, sans-serif; }
+.privacy-page main { max-width: 760px; margin: auto; padding: 28px 24px 64px; }
+.privacy-page header { border-bottom: 1px solid #e3d8cf; padding: 24px 0; margin-bottom: 28px; }
+.privacy-brand { color: #a6441d; font-weight: 700; margin: 0; }
+.privacy-page h1 { font-size: clamp(1.8rem, 5vw, 2.4rem); line-height: 1.3; margin: 12px 0; }
+.privacy-date { color: #695b52; font-size: .9rem; }
+.privacy-page h2 { font-size: 1.3rem; margin: 40px 0 16px; line-height: 1.5; }
+.privacy-page h3 { font-size: 1.05rem; margin-top: 24px; }
+.privacy-page a, .privacy-dialog a { color: #a6441d; text-underline-offset: 3px; }
+.privacy-page li { margin-bottom: 8px; }
+.privacy-dialog { box-sizing: border-box; width: min(760px, calc(100% - 24px)); max-height: 94dvh; padding: 0; border: 1px solid #e3d8cf; border-radius: 20px; background: #fffaf5; color: #332c28; box-shadow: 0 20px 80px #0004; font: 1rem/1.5 system-ui, sans-serif; }
+.privacy-dialog::backdrop { background: #21170fb3; }
+.privacy-dialog form { display: flex; flex-direction: column; max-height: 92dvh; margin: 0; }
+.privacy-dialog header, .privacy-dialog footer { padding: 20px; flex-shrink: 0; }
+.privacy-dialog h2 { margin: 0 0 8px; font-size: 1.3rem; }
+.privacy-dialog p { margin: 0; }
+.privacy-dialog iframe { display: block; width: 100%; height: 46dvh; min-height: 100px; border: 0; border-block: 1px solid #e3d8cf; background: #fffaf5; }
+.privacy-check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.privacy-check input { flex: 0 0 auto; width: 22px; height: 22px; margin: 2px 0 0; accent-color: #a6441d; }
+.privacy-actions { display: flex; gap: 12px; margin-top: 16px; }
+.privacy-actions button { flex: 1; min-height: 46px; border: 1px solid #a6441d; border-radius: 12px; background: transparent; color: #843415; font: inherit; cursor: pointer; }
+.privacy-actions button[type=submit] { background: #a6441d; color: white; }
+.privacy-actions button:disabled { opacity: .45; cursor: not-allowed; }
+.privacy-dialog :focus-visible { outline: 3px solid #23698a; outline-offset: 3px; }
+@media (max-height: 500px) { .privacy-dialog { max-height: 96dvh; overflow: auto; } .privacy-dialog form { max-height: none; } }

@@ -24,7 +24,7 @@ from urllib.parse import quote
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request, Depends, HTTPException, Header, UploadFile, File, Form, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 from pet_care import (care_catalog, apply_item_effects, discovered_items, item_by_id,
                       economy_payload, session_coins, draw_inventory_item, apply_inventory_draw,
                       apply_inventory_only, use_inventory_item, DRAW_PRICES,
@@ -333,22 +333,29 @@ def verify_token_or_guest(
     return {"uid": guest_uid, "name": "訪客", "is_guest": True}
 
 
-def _ensure_user_doc(decoded: dict) -> dict:
+PRIVACY_POLICY_VERSION = "2026-10-21-aws-v1"
+
+
+def _ensure_user_doc(decoded: dict, privacy_consent: bool = False) -> dict:
     """
-    若 users/{uid} 不存在則自動建立 (用 token 內的 name / picture / email 預填)。
+    若 users/{uid} 不存在，僅於明確同意隱私權政策後建立。
     回傳目前 Firestore 的 user profile dict (含 uid)。
     """
     uid = decoded.get("uid") or decoded.get("user_id")
     if not uid:
         raise HTTPException(status_code=401, detail="Token 內無 uid")
 
-    user_ref = db.collection("users").document(uid)
     try:
+        user_ref = db.collection("users").document(uid)
         snap = user_ref.get()
         if snap.exists:
             data = snap.to_dict() or {}
         else:
+            if not privacy_consent:
+                raise HTTPException(status_code=403, detail="請先同意隱私權政策以完成註冊")
             data = {
+                "privacy_policy_version": PRIVACY_POLICY_VERSION,
+                "privacy_accepted_at": firestore.SERVER_TIMESTAMP,
                 "uid": uid,
                 "email": decoded.get("email", ""),
                 "nickname": decoded.get("name", "") or (decoded.get("email", "").split("@")[0] if decoded.get("email") else "Anonymous"),
@@ -359,19 +366,36 @@ def _ensure_user_doc(decoded: dict) -> dict:
             user_ref.set(data)
             # 回傳前把 SERVER_TIMESTAMP 拿掉避免序列化失敗
             data.pop("created_at", None)
+            data.pop("privacy_accepted_at", None)
+    except HTTPException:
+        raise
     except Exception as e:
-        print(f"Error ensuring user doc: {e}")
-        # 即使 Firestore 出錯仍回傳 token claims 讓前端能用
-        data = {
-            "uid": uid,
-            "email": decoded.get("email", ""),
-            "nickname": decoded.get("name", ""),
-            "photoURL": decoded.get("picture", ""),
-            "bio": "",
-        }
+        raise HTTPException(status_code=503, detail="無法讀取或儲存帳號資料，請稍後再試") from e
 
     data["uid"] = uid
     return data
+
+
+class PrivacyConsentRequest(BaseModel):
+    accepted: StrictBool
+    version: str
+
+
+@app.post("/api/privacy/consent")
+async def accept_privacy_policy(payload: PrivacyConsentRequest, decoded: dict = Depends(verify_token)):
+    if payload.accepted is not True or payload.version != PRIVACY_POLICY_VERSION:
+        raise HTTPException(status_code=400, detail="請同意目前版本的隱私權政策")
+    profile = _ensure_user_doc(decoded, privacy_consent=True)
+    # Preserve the first acceptance time for this version when OAuth is retried.
+    if profile.get("privacy_policy_version") != PRIVACY_POLICY_VERSION:
+        try:
+            db.collection("users").document(profile["uid"]).set({
+                "privacy_policy_version": PRIVACY_POLICY_VERSION,
+                "privacy_accepted_at": firestore.SERVER_TIMESTAMP,
+            }, merge=True)
+        except Exception as e:
+            raise HTTPException(status_code=503, detail="無法儲存隱私權政策同意紀錄") from e
+    return {"status": "success", "version": PRIVACY_POLICY_VERSION}
 
 
 class ProfileUpdate(BaseModel):

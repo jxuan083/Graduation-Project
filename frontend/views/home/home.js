@@ -6,7 +6,7 @@ import { events } from '../../core/events.js';
 import { openQuestionBank } from '../question-bank/question-bank.js';
 import { openFriendsView } from '../friends/friends.js';
 import { fetchMyGroups } from '../../features/groups/controller.js?v=89';
-import { openLoginMethodSheet } from '../../core/login-sheet.js?v=89';
+import { openLoginMethodSheet } from '../../core/login-sheet.js?v=94';
 import { t } from '../../core/i18n.js';
 import { vibrate } from '../../core/haptics.js?v=89';
 import { showToast } from '../../utils/toast.js';

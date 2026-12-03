@@ -24,6 +24,7 @@ test('REST route surface stays compatible with the Phase 0 contract', () => {
     'GET /api/version',
     'GET /api/health',
     'GET /api/qrcode',
+    'POST /api/privacy/consent',
     'GET /api/me',
     'POST /api/profile',
     'GET /api/users/{target_uid}/public',

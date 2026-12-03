@@ -10,6 +10,8 @@ import { t } from './i18n.js';
 import { showToast } from '../utils/toast.js';
 import { getLocalGuestNickname, leaveLocalGuestMode } from './guest.js?v=89';
 
+import { requestPrivacyConsent, PRIVACY_POLICY_VERSION } from './privacy-consent.js';
+
 const SESSION_KEY = 'phubbing_cognito_session';
 const PKCE_KEY = 'phubbing_cognito_pkce';
 const IDP_URL = `https://cognito-idp.${COGNITO.region}.amazonaws.com/`;
@@ -188,11 +190,11 @@ function oauthRedirectUri() {
     return `${window.location.origin}/`;
 }
 
-async function redirectToHostedUi(path, extraParams = {}) {
+async function redirectToHostedUi(path, extraParams = {}, privacyVersion = null) {
     const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
     const challenge = base64Url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
     const oauthState = base64Url(crypto.getRandomValues(new Uint8Array(16)));
-    sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state: oauthState }));
+    sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state: oauthState, privacyVersion }));
     const params = new URLSearchParams({
         client_id: COGNITO.clientId,
         response_type: 'code',
@@ -231,13 +233,23 @@ async function handleOAuthRedirect() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error_description || data.error || `HTTP ${res.status}`);
+    if (pkce.privacyVersion !== PRIVACY_POLICY_VERSION) {
+        throw new Error('請重新登入並同意隱私權政策');
+    }
+    const consentResponse = await fetch(`${HTTP_PROTOCOL}${BACKEND_HOST}/api/privacy/consent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.id_token}` },
+        body: JSON.stringify({ accepted: true, version: pkce.privacyVersion }),
+    });
+    if (!consentResponse.ok) throw new Error('無法儲存隱私權政策同意紀錄，請稍後重新登入');
     await setSession(sessionFromTokens(data.id_token, data.expires_in, data.refresh_token));
     return true;
 }
 
 export async function doGoogleLogin() {
     try {
-        await redirectToHostedUi('/oauth2/authorize', { identity_provider: 'Google' });
+        if (!await requestPrivacyConsent()) return;
+        await redirectToHostedUi('/oauth2/authorize', { identity_provider: 'Google' }, PRIVACY_POLICY_VERSION);
     } catch (err) {
         console.error('Google sign-in failed:', err);
         showToast(readableAuthError(t('Google 登入失敗：'), err), 'error');
