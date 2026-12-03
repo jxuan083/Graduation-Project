@@ -27,10 +27,12 @@ T0 = 1_700_000_000_000
 
 
 class _Snap:
-    exists = False
+    def __init__(self, data=None):
+        self.exists = data is not None
+        self._data = dict(data or {})
 
     def to_dict(self):
-        return {}
+        return dict(self._data)
 
 
 class _Doc:
@@ -44,7 +46,7 @@ class _Doc:
         self._db.writes.setdefault(self._path, {}).update(data)
 
     def get(self, *args, **kwargs):
-        return _Snap()
+        return _Snap(self._db.writes.get(self._path))
 
     def collection(self, name):
         return _Col(self._db, f"{self._path}/{name}")
@@ -131,6 +133,10 @@ class RoomFlowTest(unittest.TestCase):
 
     def start(self, *member_uids, context="general", difficulty="M"):
         """host 建房 → 所有人進房 → 同步定錨 → ACTIVE（時間點 T0）。"""
+        for uid in ("host",) + member_uids:
+            consent = self.client.post("/api/privacy/consent", headers=self.auth(uid),
+                                       json={"accepted": True, "version": main.PRIVACY_POLICY_VERSION})
+            self.assertEqual(consent.status_code, 200, consent.text)
         res = self.client.post("/api/create_room", headers=self.auth("host"),
                                json={"context": context, "difficulty": difficulty})
         self.assertEqual(res.status_code, 200, res.text)

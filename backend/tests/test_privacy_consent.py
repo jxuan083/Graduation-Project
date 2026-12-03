@@ -13,6 +13,13 @@ from pydantic import ValidationError
 
 class PrivacyConsentTests(unittest.TestCase):
     def setUp(self):
+        self.saved_db = main.db
+        self.addCleanup(setattr, main, 'db', self.saved_db)
+        with patch.object(main.firestore._MemoryBackend, '_load'), patch.object(main.firestore._MemoryBackend, '_save'):
+            main.db = main.firestore.Client(main.firestore._MemoryBackend())
+        self.save_patch = patch.object(main.db._backend, '_save')
+        self.save_patch.start()
+        self.addCleanup(self.save_patch.stop)
         self.user = {'uid': 'privacy-test-' + main.uuid.uuid4().hex, 'email': 'test@example.test'}
 
     def accept(self, accepted=True, version=main.PRIVACY_POLICY_VERSION):

@@ -139,6 +139,10 @@ class ApiEndToEndTest(unittest.TestCase):
 
         # 帳號與個人資料
         for uid in (a, b, c):
+            self.call("GET", "/api/me", uid, expect=403)
+            self.call("POST", "/api/privacy/consent", uid, json={
+                "accepted": True, "version": main.PRIVACY_POLICY_VERSION,
+            })
             self.assertEqual(self.call("GET", "/api/me", uid)["profile"]["uid"], uid)
         self.call("POST", "/api/profile", a, json={
             "nickname": "Alice", "bio": "hi", "handle": "e2ealice", "interests": ["咖啡"],
@@ -282,6 +286,10 @@ class ApiEndToEndTest(unittest.TestCase):
     # ── 多支手機同時錄音：逐字稿對齊時間、區分說話者、去掉重複的句子 ──
     def test_multi_phone_transcripts_merge(self):
         a, b = str(uuid.uuid4()), str(uuid.uuid4())
+        for uid in (a, b):
+            self.call("POST", "/api/privacy/consent", uid, json={
+                "accepted": True, "version": main.PRIVACY_POLICY_VERSION,
+            })
         room_id = self.call("POST", "/api/create_room", a, json={"context": "social"})["room_id"]
         socks = {uid: self.connect(room_id, uid) for uid in (a, b)}
         socks[a].send_json({"action": "START_SYNC"})
@@ -347,6 +355,9 @@ class ApiEndToEndTest(unittest.TestCase):
     def test_study_question_photo(self):
         a = str(uuid.uuid4())
         guest = f"guest-{uuid.uuid4()}"
+        self.call("POST", "/api/privacy/consent", a, json={
+            "accepted": True, "version": main.PRIVACY_POLICY_VERSION,
+        })
         room_id = self.call("POST", "/api/create_room", a, json={"context": "study"})["room_id"]
         socks = {a: self.connect(room_id, a), guest: self.connect(room_id, guest, token=False)}
         socks[a].send_json({"action": "START_SYNC"})
@@ -385,6 +396,10 @@ class ApiEndToEndTest(unittest.TestCase):
     # ── 結算頁的寵物文字：結束後每個人各要一句；Qwen 失敗時回傳 None（前端用規則版） ──
     def test_summary_message(self):
         a, b = str(uuid.uuid4()), str(uuid.uuid4())
+        for uid in (a, b):
+            self.call("POST", "/api/privacy/consent", uid, json={
+                "accepted": True, "version": main.PRIVACY_POLICY_VERSION,
+            })
         room_id = self.call("POST", "/api/create_room", a, json={"context": "study"})["room_id"]
         socks = {uid: self.connect(room_id, uid) for uid in (a, b)}
         socks[a].send_json({"action": "START_SYNC"})
