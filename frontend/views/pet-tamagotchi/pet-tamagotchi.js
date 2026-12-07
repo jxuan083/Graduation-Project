@@ -6,6 +6,7 @@ import { isImeComposing } from '../../utils/ime.js';
 import { CareCollection, renderCareResult, itemArt, itemBadge, exchangeableSets } from '../../features/pets/care-collection.js?v=122';
 import { careAvailability } from '../../features/pets/care-state.js';
 import { t, getLang } from '../../core/i18n.js';
+import { IS_NATIVE_APP } from '../../core/config.js';
 
 // ── 背景 ─────────────────────────────────────────────────────────────────────
 
@@ -209,7 +210,9 @@ async function petRequest(path, options = {}) {
 }
 
 // On localhost always use the same dev-bypass uid so points/wardrobe are consistent with draws.
-const _isDevHost = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+// 本機開發（瀏覽器開 localhost）才用開發帳號；iOS App 的頁面網址也是 localhost（Capacitor），
+// 不能算開發環境，否則會把假 token 送到正式後端（401 Not enough segments）
+const _isDevHost = !IS_NATIVE_APP && (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
 async function gachaFetch(path, options = {}) {
     if (_isDevHost) {
         const r = await fetch(`${apiBase}${path}`, {
@@ -397,7 +400,7 @@ export function init() {
     // Debug: add points (only visible on localhost)
     const debugBtn = document.getElementById('btn-gacha-add-points');
     if (debugBtn) {
-        debugBtn.hidden = !(location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+        debugBtn.hidden = !_isDevHost;
         debugBtn.onclick = async () => {
             debugBtn.disabled = true;
             debugBtn.textContent = '加入中…';
@@ -2121,7 +2124,7 @@ async function drawGacha(count) {
     if (statusEl) statusEl.textContent = '抽取中…';
 
     const requestId = crypto.randomUUID?.() || `draw-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
-    const isDevMode = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    const isDevMode = _isDevHost;
 
     try {
         const drawBody = JSON.stringify({ group_id: _groupId, count, request_id: requestId, ...(ticketSource ? { ticket_source: ticketSource } : {}) });

@@ -20,3 +20,10 @@ test('iOS Google sign-in: site redirect, App scheme and native sign-in sheet sta
   assert.match(swift, /ASWebAuthenticationSession\(url: url, callbackURLScheme: scheme\)/);
   assert.match(auth, /const redirectUri = `\$\{PRODUCTION_FRONTEND_ORIGIN\}\/`;/);
 });
+
+test('the iOS App never sends the local development token (its page is also served from localhost)', () => {
+  const pet = read('frontend/views/pet-tamagotchi/pet-tamagotchi.js');
+  assert.match(pet, /const _isDevHost = !IS_NATIVE_APP && \(location\.hostname === 'localhost'/);
+  // 開發帳號與測試按鈕只能經由 _isDevHost 判斷，不能再各自看網址
+  assert.equal((pet.match(/location\.hostname ===/g) || []).length, 2, 'only the _isDevHost definition may check the hostname');
+});
