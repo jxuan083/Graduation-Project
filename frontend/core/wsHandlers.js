@@ -92,6 +92,12 @@ function handleRoomUpdate(msg) {
         const startBtn = document.getElementById('btn-start-sync');
         if (startBtn) startBtn.classList.remove('disabled');
     }
+    // 主持人已按開始、大家正在長按同步，但這支手機沒收到 SYNC_STARTED（在等待室時斷線又重連，
+    // 或主持人按開始後才掃碼加入）：直接進同步定錨畫面。否則它會一直停在等待室，
+    // 而同步要全部成員都長按完成，整場聚會都進不去。
+    if (rs.status === 'SYNCING' && ['HOME', 'WAITING'].includes(state.currentPhase)) {
+        handleSyncStarted({ members: state.roomMembers });
+    }
     // 中途加入／加回者:已 ACTIVE 就直接切到 focus。只在「還沒進到聚會」的階段才切，
     // 否則問答或遊戲進行中有人進出房間（ROOM_UPDATE）會把大家踢回聚會畫面。
     const notInSessionYet = ['HOME', 'WAITING', 'SYNC'].includes(state.currentPhase);
