@@ -1,6 +1,6 @@
 {
-  "name": "社交定錨 Phubbing Anchor",
-  "short_name": "定錨",
+  "name": "聚吧！Phubbing Anchor",
+  "short_name": "聚吧！",
   "description": "把手機放下，把眼神交給彼此。聚會專注助理。",
   "start_url": "/",
   "scope": "/",

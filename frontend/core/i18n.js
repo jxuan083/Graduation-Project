@@ -134,7 +134,7 @@ export function updateToggleUI() {
 
 function applyHtmlMeta() {
   document.documentElement.setAttribute('lang', getLang() === 'en' ? 'en' : 'zh-TW');
-  document.title = getLang() === 'en' ? 'Phubbing Anchor' : '社交定錨 | Phubbing Anchor';
+  document.title = getLang() === 'en' ? 'Phubbing Anchor' : '聚吧！| Phubbing Anchor';
 }
 
 export function setLang(lang) {

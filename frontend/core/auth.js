@@ -3,7 +3,7 @@
 // Google 走 Cognito 登入頁（OAuth code + PKCE），回到本站後換 token。
 // state.currentUser 仍是 { uid, email, displayName, photoURL, getIdToken() }，其他模組不用改。
 
-import { COGNITO, HTTP_PROTOCOL, BACKEND_HOST } from './config.js';
+import { COGNITO, HTTP_PROTOCOL, BACKEND_HOST, IS_NATIVE_APP, PRODUCTION_FRONTEND_ORIGIN } from './config.js';
 import { state } from './state.js';
 import { events } from './events.js';
 import { t } from './i18n.js';
@@ -190,22 +190,72 @@ function oauthRedirectUri() {
     return `${window.location.origin}/`;
 }
 
-async function redirectToHostedUi(path, extraParams = {}, privacyVersion = null) {
+async function newPkce(statePrefix = '') {
     const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
     const challenge = base64Url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-    const oauthState = base64Url(crypto.getRandomValues(new Uint8Array(16)));
-    sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state: oauthState, privacyVersion }));
+    const oauthState = statePrefix + base64Url(crypto.getRandomValues(new Uint8Array(16)));
+    return { verifier, challenge, state: oauthState };
+}
+
+function hostedUiUrl(path, { challenge, state: oauthState }, redirectUri, extraParams) {
     const params = new URLSearchParams({
         client_id: COGNITO.clientId,
         response_type: 'code',
         scope: 'openid email profile',
-        redirect_uri: oauthRedirectUri(),
+        redirect_uri: redirectUri,
         state: oauthState,
         code_challenge: challenge,
         code_challenge_method: 'S256',
         ...extraParams,
     });
-    window.location.assign(`https://${COGNITO.domain}${path}?${params}`);
+    return `https://${COGNITO.domain}${path}?${params}`;
+}
+
+async function redirectToHostedUi(path, extraParams = {}, privacyVersion = null) {
+    const pkce = await newPkce();
+    sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier: pkce.verifier, state: pkce.state, privacyVersion }));
+    window.location.assign(hostedUiUrl(path, pkce, oauthRedirectUri(), extraParams));
+}
+
+// ===== 原生 App 的 Google 登入 =====
+// App 內嵌網頁會被 Google 擋（disallowed_useragent），所以改用 iOS 系統登入視窗（LockState.authenticate）。
+// 回呼網址沿用 Cognito 已允許的正式網站；正式網站看到 state 是 "app." 開頭，就把 code 轉到
+// phubbinganchor://oauth（見 index.html 開頭的轉址），系統視窗攔下來交回這裡換 token。
+// 不用改 Cognito 設定、也不需要付費開發者帳號；code 綁定只在 App 記憶體裡的 PKCE verifier，被攔到也換不到 token。
+export const APP_OAUTH_SCHEME = 'phubbinganchor';
+export const APP_OAUTH_STATE_PREFIX = 'app.';
+
+function nativeAuthPlugin() {
+    const p = window.Capacitor?.Plugins?.LockState;
+    return p && typeof p.authenticate === 'function' ? p : null;
+}
+
+export function canUseGoogleLogin() {
+    return !IS_NATIVE_APP || Boolean(nativeAuthPlugin());
+}
+
+async function nativeGoogleLogin(privacyVersion) {
+    const plugin = nativeAuthPlugin();
+    if (!plugin) throw new Error(t('這個版本的 App 還不支援 Google 登入，請更新 App'));
+    const pkce = await newPkce(APP_OAUTH_STATE_PREFIX);
+    const redirectUri = `${PRODUCTION_FRONTEND_ORIGIN}/`;
+    let result;
+    try {
+        result = await plugin.authenticate({
+            url: hostedUiUrl('/oauth2/authorize', pkce, redirectUri, { identity_provider: 'Google' }),
+            callbackScheme: APP_OAUTH_SCHEME,
+        });
+    } catch (err) {
+        if (err?.code === 'CANCELED' || err?.message === 'canceled') return false;   // 使用者自己關掉視窗
+        throw err;
+    }
+    const back = new URL(result.url);
+    const error = back.searchParams.get('error_description') || back.searchParams.get('error');
+    if (error) throw new Error(error);
+    const code = back.searchParams.get('code');
+    if (!code || back.searchParams.get('state') !== pkce.state) throw new Error(t('登入回應不正確，請再試一次'));
+    await finishOAuth(code, { verifier: pkce.verifier, privacyVersion }, redirectUri);
+    return true;
 }
 
 async function handleOAuthRedirect() {
@@ -219,7 +269,12 @@ async function handleOAuthRedirect() {
     url.searchParams.delete('code');
     url.searchParams.delete('state');
     window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    await finishOAuth(code, pkce, oauthRedirectUri());
+    return true;
+}
 
+// 用 code 換 token、記錄隱私權同意、存登入狀態（網頁回跳與 App 系統視窗共用）
+async function finishOAuth(code, pkce, redirectUri) {
     const res = await fetch(`https://${COGNITO.domain}/oauth2/token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -227,7 +282,7 @@ async function handleOAuthRedirect() {
             grant_type: 'authorization_code',
             client_id: COGNITO.clientId,
             code,
-            redirect_uri: oauthRedirectUri(),
+            redirect_uri: redirectUri,
             code_verifier: pkce.verifier,
         }),
     });
@@ -243,12 +298,15 @@ async function handleOAuthRedirect() {
     });
     if (!consentResponse.ok) throw new Error('無法儲存隱私權政策同意紀錄，請稍後重新登入');
     await setSession(sessionFromTokens(data.id_token, data.expires_in, data.refresh_token));
-    return true;
 }
 
 export async function doGoogleLogin() {
     try {
         if (!await requestPrivacyConsent()) return;
+        if (IS_NATIVE_APP) {
+            await nativeGoogleLogin(PRIVACY_POLICY_VERSION);
+            return;
+        }
         await redirectToHostedUi('/oauth2/authorize', { identity_provider: 'Google' }, PRIVACY_POLICY_VERSION);
     } catch (err) {
         console.error('Google sign-in failed:', err);

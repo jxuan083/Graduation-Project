@@ -5,6 +5,7 @@ import CoreMotion
 import ActivityKit
 import WebKit
 import Photos
+import AuthenticationServices
 
 /// LockState — 回報「裝置是否鎖定」給前端，讓分心偵測能分辨
 /// 「在 App 內按關螢幕鍵（鎖定）」與「切去別的 app」。
@@ -44,7 +45,9 @@ public class LockStatePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "openExternal", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "resetOrdering", returnType: CAPPluginReturnPromise),
         // 照片存到手機「照片」App（只要「加入照片」權限，看不到使用者原本的相簿）
-        CAPPluginMethod(name: "savePhoto", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "savePhoto", returnType: CAPPluginReturnPromise),
+        // Google 登入：用系統登入視窗開 Cognito 登入頁（App 內嵌網頁會被 Google 擋）
+        CAPPluginMethod(name: "authenticate", returnType: CAPPluginReturnPromise)
     ]
 
     // 協同處理器離線錄製器：App 可被 suspend / 螢幕可關，資料仍由 M 系列協同處理器記著。
@@ -661,6 +664,33 @@ public class LockStatePlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// Google 登入：在系統登入視窗（ASWebAuthenticationSession）打開 Cognito 登入頁。
+    /// Google 不允許在 App 內嵌網頁登入，系統視窗則可以，也會沿用 Safari 已登入的 Google 帳號。
+    /// 登入完 Cognito 回到正式網站，網站再轉到 callbackScheme://…，這裡攔下來把網址交回前端換 token。
+    /// 用自訂網址開頭不需要付費開發者帳號（Universal Links 才需要）。
+    private var authSession: ASWebAuthenticationSession?
+
+    @objc func authenticate(_ call: CAPPluginCall) {
+        guard let url = URL(string: call.getString("url") ?? ""),
+              let scheme = call.getString("callbackScheme"), !scheme.isEmpty else { call.reject("bad url"); return }
+        DispatchQueue.main.async {
+            let session = ASWebAuthenticationSession(url: url, callbackURLScheme: scheme) { [weak self] callbackURL, error in
+                self?.authSession = nil
+                if let callbackURL = callbackURL {
+                    call.resolve(["url": callbackURL.absoluteString])
+                } else if let error = error as? ASWebAuthenticationSessionError, error.code == .canceledLogin {
+                    call.reject("canceled", "CANCELED")
+                } else {
+                    call.reject(error?.localizedDescription ?? "authentication failed")
+                }
+            }
+            session.presentationContextProvider = self
+            session.prefersEphemeralWebBrowserSession = false   // 沿用 Safari 已登入的 Google
+            self.authSession = session
+            if !session.start() { self.authSession = nil; call.reject("cannot start authentication") }
+        }
+    }
+
     /// 聚會結束：收起並丟掉點餐瀏覽器（下一場重新掃）。
     @objc func resetOrdering(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
@@ -873,6 +903,12 @@ final class OrderingBrowserController: UIViewController, WKNavigationDelegate, W
             self?.onExternal?(url)
         })
         present(alert, animated: true)
+    }
+}
+
+extension LockStatePlugin: ASWebAuthenticationPresentationContextProviding {
+    public func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        bridge?.viewController?.view.window ?? ASPresentationAnchor()
     }
 }
 

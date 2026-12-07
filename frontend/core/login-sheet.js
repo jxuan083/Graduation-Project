@@ -1,6 +1,5 @@
 // core/login-sheet.js — Google sign-in and local guest bottom sheet.
-import { IS_NATIVE_APP } from './config.js';
-import { doGoogleLogin } from './auth.js?v=89';
+import { doGoogleLogin, canUseGoogleLogin } from './auth.js?v=89';
 import { continueAsLocalGuest } from './guest.js?v=89';
 import { impact } from './haptics.js?v=89';
 import { applyTo, t } from './i18n.js';
@@ -14,9 +13,10 @@ const LOGIN_METHOD_OPTIONS = [
         id: 'google',
         label: '使用 Google 繼續',
         icon: 'chrome',
-        disabled: () => IS_NATIVE_APP,
-        disabledLabel: () => IS_NATIVE_APP ? 'App 版本尚未支援' : '',
-        reason: () => IS_NATIVE_APP ? 'App 版本尚未支援 Google 登入，請先使用網頁版。' : '',
+        // App 用系統登入視窗（LockState.authenticate）；舊版 App 沒有這個原生功能才停用
+        disabled: () => !canUseGoogleLogin(),
+        disabledLabel: () => canUseGoogleLogin() ? '' : '請更新 App',
+        reason: () => canUseGoogleLogin() ? '' : '這個版本的 App 還不支援 Google 登入，請更新 App。',
         action: doGoogleLogin,
     },
     {

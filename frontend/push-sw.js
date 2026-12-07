@@ -12,7 +12,7 @@ self.addEventListener('push', (event) => {
                 focused.postMessage({ type: 'push', payload });
                 return;
             }
-            return self.registration.showNotification(payload.title || '社交定錨', {
+            return self.registration.showNotification(payload.title || '聚吧！', {
                 body: payload.body || '',
                 icon: '/icons/icon-192.png',
                 badge: '/icons/icon-192.png',

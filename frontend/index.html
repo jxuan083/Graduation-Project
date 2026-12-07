@@ -3,7 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>社交定錨 | Phubbing Anchor</title>
+    <title>聚吧！| Phubbing Anchor</title>
+    <meta name="apple-mobile-web-app-title" content="聚吧！">
+
+    <!-- iOS App 的 Google 登入：Cognito 登入完回到這個網站，state 是 "app." 開頭就把 code 轉回 App
+         （App 的系統登入視窗會攔下 phubbinganchor:// 這個網址）。細節見 core/auth.js 的 nativeGoogleLogin。 -->
+    <script>
+        (function () {
+            var q = new URLSearchParams(window.location.search);
+            if ((q.get('code') || q.get('error')) && (q.get('state') || '').indexOf('app.') === 0) {
+                window.location.replace('phubbinganchor://oauth?' + q.toString());
+            }
+        })();
+    </script>
 
     <!-- PWA：可安裝到主畫面，是 iOS Web Push 能收到通知的前提 -->
     <link rel="manifest" href="./manifest.json">

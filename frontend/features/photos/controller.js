@@ -56,7 +56,7 @@ function blobToBase64(blob) {
     });
 }
 
-const DENIED_TEXT = '沒有相簿權限，照片沒有存到手機。可以到「設定」→「社交定錨」→「照片」打開。';
+const DENIED_TEXT = '沒有相簿權限，照片沒有存到手機。可以到「設定」→「聚吧！」→「照片」打開。';
 
 // 存一張照片到手機。回傳 'saved' | 'denied' | 'failed' | 'unavailable'。
 export async function savePhotoToDevice(blob) {

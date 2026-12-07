@@ -27,7 +27,7 @@ export function startBreakCountdown(endsAtMs) {
         hint: t('回到 App 就會結束暫離'),
         overTitle: t('暫離超時'),
         overHint: t('超過 5 分鐘會自動離開聚會'),
-        appName: t('社交定錨'),
+        appName: t('聚吧！'),
     });
 }
 
@@ -40,7 +40,7 @@ export function startOrderActivity(remindSec) {
         hint: t('點完回到 App 就好'),
         overTitle: t('還在點餐嗎？'),
         overHint: t('再 5 分鐘沒回到 App，就會開始算分心'),
-        appName: t('社交定錨'),
+        appName: t('聚吧！'),
     });
 }
 
@@ -71,7 +71,7 @@ export function setGraceCountdown(armed, graceMs, open = null) {
         graceSec: Math.round(graceMs / 1000),
         ...(open ? { kind: open.kind, endsAt: open.endsAt } : {}),
         ...labels,
-        appName: t('社交定錨'),
+        appName: t('聚吧！'),
     });
 }
 
