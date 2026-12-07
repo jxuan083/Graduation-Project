@@ -1528,11 +1528,24 @@ async def delete_question(qid: str, decoded: dict = Depends(verify_token)):
         raise HTTPException(status_code=500, detail=f"刪除失敗: {e}")
 
 
+def _public_question_docs() -> list:
+    """公共題庫的所有題目。資料庫裡是空的（例如沒人跑過 seed 腳本）就先寫入內建的 30 題再讀。"""
+    docs = list(db.collection("public_questions").stream())
+    if docs:
+        return docs
+    from seed_public_questions import public_question_docs
+    col = db.collection("public_questions")
+    for doc_id, payload in public_question_docs():
+        col.document(doc_id).set(payload)
+    print("[public_questions] 題庫是空的，已自動寫入內建題目")
+    return list(col.stream())
+
+
 @app.get("/api/public_questions")
 async def list_public_questions(decoded: dict = Depends(verify_token)):
     """列出公共題庫"""
     try:
-        docs = list(db.collection("public_questions").stream())
+        docs = _public_question_docs()
         questions = [_serialize_question(d.to_dict() or {}, d.id) for d in docs]
         questions.sort(key=lambda q: q.get("category") or "")
         return {"status": "success", "questions": questions}
@@ -1607,7 +1620,7 @@ def _pick_question_for_host(host_uid: str, source: str, question_id: Optional[st
         }
 
     if source == "public":
-        docs = list(db.collection("public_questions").stream())
+        docs = _public_question_docs()
         if not docs:
             return None
         pick = random.choice(docs)

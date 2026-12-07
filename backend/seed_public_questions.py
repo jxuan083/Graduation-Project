@@ -62,6 +62,18 @@ PUBLIC_QUESTIONS = [
 ]
 
 
+def public_question_docs():
+    """[(doc_id, 資料)]：腳本與後端「公共題庫是空的就自動補上」共用同一份題目。"""
+    return [(f"pub_{i:02d}", {
+        "question": q["question"],
+        "options": q["options"],
+        "category": q.get("category", "其他"),
+        "has_answer": False,
+        "correct_index": None,
+        "source": "seed",
+    }) for i, q in enumerate(PUBLIC_QUESTIONS, start=1)]
+
+
 def seed():
     target = "memory" if os.environ.get("DOCSTORE") == "memory" else f"DynamoDB ({docstore.DYNAMODB_TABLE})"
     print(f"Seed target: {target}")
@@ -69,19 +81,10 @@ def seed():
     col = db.collection("public_questions")
 
     written = 0
-    for i, q in enumerate(PUBLIC_QUESTIONS, start=1):
-        doc_id = f"pub_{i:02d}"
-        payload = {
-            "question": q["question"],
-            "options": q["options"],
-            "category": q.get("category", "其他"),
-            "has_answer": False,
-            "correct_index": None,
-            "source": "seed",
-        }
+    for doc_id, payload in public_question_docs():
         col.document(doc_id).set(payload)
         written += 1
-        print(f"  [{doc_id}] {q['question']}  → {len(q['options'])} 個選項")
+        print(f"  [{doc_id}] {payload['question']}  → {len(payload['options'])} 個選項")
 
     print(f"\n✓ 共寫入 {written} 題公共題目到 public_questions collection ({target})")
 

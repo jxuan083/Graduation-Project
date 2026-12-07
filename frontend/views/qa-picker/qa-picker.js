@@ -5,29 +5,27 @@ import { sendAction } from '../../core/ws.js';
 import { apiFetch } from '../../core/api.js';
 import { t } from '../../core/i18n.js';
 
+function selectTab(tab) {
+    state.qpickerCurrentTab = tab;
+    document.getElementById('qpick-tab-mine').classList.toggle('active', tab === 'mine');
+    document.getElementById('qpick-tab-public').classList.toggle('active', tab === 'public');
+}
+
 export function init() {
     register('view-qa-picker', { element: document.getElementById('view-qa-picker') });
     document.getElementById('btn-qpick-back').onclick = back;
-    document.getElementById('qpick-tab-mine').onclick = () => {
-        state.qpickerCurrentTab = 'mine';
-        document.getElementById('qpick-tab-mine').classList.add('active');
-        document.getElementById('qpick-tab-public').classList.remove('active');
-        refreshQaPickerList();
-    };
-    document.getElementById('qpick-tab-public').onclick = () => {
-        state.qpickerCurrentTab = 'public';
-        document.getElementById('qpick-tab-public').classList.add('active');
-        document.getElementById('qpick-tab-mine').classList.remove('active');
-        refreshQaPickerList();
-    };
+    document.getElementById('qpick-tab-mine').onclick = () => { selectTab('mine'); refreshQaPickerList(); };
+    document.getElementById('qpick-tab-public').onclick = () => { selectTab('public'); refreshQaPickerList(); };
 }
 
 export async function openQaManualPicker() {
-    state.qpickerCurrentTab = 'mine';
-    document.getElementById('qpick-tab-mine').classList.add('active');
-    document.getElementById('qpick-tab-public').classList.remove('active');
+    selectTab('mine');
     switchView('view-qa-picker');
-    await refreshQaPickerList();
+    // 個人題庫還沒有題目（新帳號通常如此）就直接切到公共題庫，不要讓人以為整個題庫是空的
+    if ((await refreshQaPickerList()) === 0 && state.qpickerCurrentTab === 'mine') {
+        selectTab('public');
+        await refreshQaPickerList();
+    }
 }
 
 async function refreshQaPickerList() {
@@ -46,7 +44,7 @@ async function refreshQaPickerList() {
                 ? '你的個人題庫還沒有題目'
                 : '公共題庫目前是空的';
             emptyEl.style.display = 'block';
-            return;
+            return 0;
         }
         questions.forEach(q => {
             const item = document.createElement('div');
@@ -76,9 +74,11 @@ async function refreshQaPickerList() {
             };
             listEl.appendChild(item);
         });
+        return questions.length;
     } catch (err) {
         listEl.innerHTML = '';
         emptyEl.innerText = t('讀取失敗:') + (err.message || err);
         emptyEl.style.display = 'block';
+        return null;   // 讀取失敗：不自動切分頁，讓錯誤訊息留在畫面上
     }
 }

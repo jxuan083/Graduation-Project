@@ -439,6 +439,16 @@ class ApiEndToEndTest(unittest.TestCase):
         self.assertEqual(len(calls), n)
         self.call("POST", f"/api/rooms/{room_id}/summary-message", None, expect=401, json=body)
 
+    def test_empty_public_question_bank_fills_itself(self):
+        from seed_public_questions import PUBLIC_QUESTIONS
+        uid = str(uuid.uuid4())
+        self.assertEqual(list(main.db.collection("public_questions").stream()), [])
+        first = self.call("GET", "/api/public_questions", uid)["questions"]
+        self.assertEqual(len(first), len(PUBLIC_QUESTIONS))
+        self.assertTrue(all(q["question"] and len(q["options"]) >= 2 for q in first))
+        self.assertEqual(len(self.call("GET", "/api/public_questions", uid)["questions"]), len(PUBLIC_QUESTIONS))
+        self.call("GET", "/api/public_questions", None, expect=401)
+
     def test_group_tickets_from_duplicates_pay_for_draws_and_notify_group_chat(self):
         from unittest.mock import patch
         from pet_gacha import GACHA_BY_ID

@@ -397,37 +397,36 @@ export function init() {
         });
     });
 
-    // Debug: add points (only visible on localhost)
-    const debugBtn = document.getElementById('btn-gacha-add-points');
-    if (debugBtn) {
-        debugBtn.hidden = !_isDevHost;
-        debugBtn.onclick = async () => {
-            debugBtn.disabled = true;
-            debugBtn.textContent = '加入中…';
+    // 展示用：加 100 金幣（App、網頁都顯示，demo 時可以直接示範抽獎）。用正常登入身分呼叫，
+    // 本機開發（瀏覽器 localhost）才會走 gachaFetch 的開發帳號。
+    const addPointsBtn = document.getElementById('btn-gacha-add-points');
+    if (addPointsBtn) {
+        const label = addPointsBtn.textContent;
+        addPointsBtn.hidden = false;
+        addPointsBtn.onclick = async () => {
+            addPointsBtn.disabled = true;
+            addPointsBtn.textContent = '加入中…';
             try {
-                // Use dev bypass token when backend is in memory/dev mode (localhost only)
-                const _devRes = await fetch(`${apiBase}/api/users/gacha/add_points`, {
+                const { res, data } = await gachaFetch('/api/users/gacha/add_points', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer local-dev-bypass' },
                     body: JSON.stringify({ amount: 100 }),
                 });
-                const res = _devRes;
-                const data = await _devRes.json().catch(() => null);
                 const newPts = data?.points ?? data?.ranking_gacha_points;
                 if (res.ok && newPts !== undefined) {
                     _gachaUserPoints = newPts;
-                    debugBtn.textContent = `✓ 已加！目前 ${_gachaUserPoints} 金幣`;
+                    addPointsBtn.textContent = `✓ 已加！目前 ${_gachaUserPoints} 金幣`;
                 } else {
-                    debugBtn.textContent = `✗ API失敗 (${res.status})：${data?.detail || '後端沒有更新'}`;
+                    addPointsBtn.textContent = `✗ 加入失敗 (${res.status})：${data?.detail || '後端沒有更新'}`;
                 }
             } catch (err) {
-                debugBtn.textContent = `✗ 錯誤：${err.message}`;
+                addPointsBtn.textContent = `✗ 錯誤：${err.message}`;
             } finally {
-                debugBtn.disabled = false;
+                addPointsBtn.disabled = false;
+                setTimeout(() => { addPointsBtn.textContent = label; }, 1800);
             }
             document.getElementById('gacha-user-points').textContent = _gachaUserPoints;
             updateGachaBtnCoins();
-            renderGachaSupplies();
+            syncCareCollection();
         };
     }
 
